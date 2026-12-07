@@ -43,27 +43,34 @@ GOP framebuffer as `0x9c000000`. Same address.
 | `PcdFrameBufferColorDepth` | `32` | inherited |
 | Display Reserved base/size | `0x9C000000` / `0x02400000` | base corroborated; 1752×2800×4 = `0x012B6A00` fits |
 | SMBIOS strings | Galaxy Tab S7+ / gts7xlwifi | ours |
-| `PcdSystemMemoryBase` | `0x80000000` | ⚠️ inherited from r8q, **not confirmed** |
-| `PcdCPUCoresStackBase` | `0x9FF90000` | inherited; matches "UEFI Stack" in the memory map |
-| DDR carve-outs (IPC SHM, SMEM, TZApps, PIL, MPSS EFS …) | inherited | ⚠️ **not confirmed.** Per-bootloader, not per-SoC. r8q is a phone with a modem; this tablet is Wi-Fi only, so MPSS/PIL entries are especially suspect |
-| Total DDR extent | not set | ⚠️ this unit's RAM size has not been read |
+| `PcdSystemMemoryBase` | `0x80000000` | ✅ confirmed: `/proc/device-tree/memory/reg` gives banks `0x80000000+0x3CC00000` and `0xC0000000+0x140000000` |
+| `PcdCPUCoresStackBase` | `0x9FF90000` | inherited; inside the free `0x9FC00000..0xA0000000` window on this tablet |
+| DDR carve-outs | read off this unit | ✅ replaced the r8q values. `AOP CMD DB 0x80860000+0x20000` and `SMEM 0x80900000+0x200000` came back **byte-identical to r8q** |
+| Total DDR | 6 GB (54 MiB hole at `0xBCC00000`) | ✅ `MemTotal 5764436 kB`. Note rui12366B's unit is 8 GB (`t970-dram-end=0x280000000`) |
+| `[uefi_fd] base/size` | `0x9FC00000` / `0x300000` | ✅ free on this tablet: `hdm_region` ends `0x9FB01000`, next reservation is at `0xA0001000` |
+| `[boot_image] header_version` | `2` | ✅ read from this unit's own boot partition (page_size `0x1000`, kernel_addr `0x8000`, ramdisk_addr `0x2000000`, tags_addr `0x1E00000`, board `SRPTD21A007`) |
+| `ConfigurationMapLib` | inherited unchanged | ⚠️ not reviewed against this device |
 | SoC register regions | inherited | same SoC, expected identical |
 | `ConfigurationMapLib` | inherited unchanged | ⚠️ not reviewed against this device |
 
 ## Open items before this can be trusted
 
-1. Read the real memory map off the tablet (read-only, needs root):
-   ```
-   adb shell su -c 'cat /proc/iomem'
-   ```
-   ```
-   adb shell su -c 'cat /proc/meminfo'
-   ```
-   Then reconcile every "DDR Regions" row in
-   `Library/MemoryMapLib/MemoryMapLib.c` against it.
-2. Confirm `PcdSystemMemoryBase` and the total DDR extent.
+1. **`Binaries/gts7xlwifi` does not exist.** The ~62 proprietary Qualcomm DXE
+   drivers that `Include/DXE.inc` and `Include/APRIORI.inc` reference have to be
+   extracted from this tablet's own stock firmware. Nothing flashable can be
+   produced until they exist.
+2. **Where r8q's "FV Region" and "ABOOT FV" should live on this board.** r8q puts
+   them at `0x9F800000` and `0x9FA00000`; on this tablet those addresses are
+   `ss_plog_region` and `ramoops`, which Samsung firmware owns. Both entries are
+   therefore left out of the memory map rather than guessed.
 3. Review `ConfigurationMapLib.c` for Wi-Fi-only vs. modem differences.
-4. Decide whether an `FdtBlob` DTB is needed (the `.fdf` has a commented slot).
+4. The DDR values were read from the device tree of the **custom ROM** currently
+   installed (built from Samsung's T970 sources). Cross-check against stock T970
+   firmware before a first flash.
+5. Decide whether an `FdtBlob` DTB is needed (the `.fdf` has a commented slot).
+6. UniXNU integration (`UniXNU.inf`, `UniXNUDxe.inf`, `DarwinBoot.inf`,
+   `UniXNURamDiskDxe.inf`, `DiskIoDxe`, `Fat.inf` plus HobLib/FdtLib) is not in
+   `[Components]` yet. That is a later step, after a plain build works.
 
 ## Building
 

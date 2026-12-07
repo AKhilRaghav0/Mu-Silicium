@@ -1,0 +1,36 @@
+#
+# Samsung Galaxy Tab S7+ Wi-Fi (SM-T970, gts7xlwifi), SM8250-AB.
+#
+# Boot Shim Configs
+#
+[boot_shim]
+requires_kernel_header = true
+
+#
+# UEFI FD Configs
+#
+# 0x9FC00000..0x9FF00000 is free on this tablet: hdm_region ends at
+# 0x9FB01000 and the next reservation (Linux kaslr_region) is at 0xA0001000.
+# /proc/iomem confirms 9fb01000-a0000fff as plain System RAM. Same base and
+# size as r8qPkg.
+#
+[uefi_fd]
+base = 0x9FC00000
+size = 0x300000
+
+#
+# Android Boot Image Kernel Configs
+#
+[boot_image_kernel]
+kernel_compression = "gzip"
+append_dtb         = true
+
+#
+# Android Boot Image Configs
+#
+# header_version 2, read from this unit's own boot partition:
+# page_size 0x1000, kernel_addr 0x8000, ramdisk_addr 0x2000000,
+# tags_addr 0x1E00000, board name SRPTD21A007.
+#
+[boot_image]
+header_version = 2
