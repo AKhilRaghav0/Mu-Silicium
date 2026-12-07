@@ -1,0 +1,54 @@
+name: Build UEFI for gts7xlwifi (SM-T970)
+
+# Galaxy Tab S7+ Wi-Fi (SM-T970, gts7xlwifi), SM8250-AB.
+#
+# WARNING: this is a COMPILE-ONLY validation. gts7xlwifi has no entry in
+# Project-Silicium/Device-Binaries, so the proprietary Qualcomm DXE drivers for
+# this tablet do not exist yet. To get a compile signal at all, this workflow
+# stages the Galaxy S20 FE (r8q) binaries under the gts7xlwifi name. r8q is the
+# same SoC but a different board, and a phone with a modem.
+#
+# THE ARTIFACT THIS PRODUCES MUST NOT BE FLASHED TO ANY DEVICE.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ["gts7xlwifi"]
+    paths:
+      - 'Platforms/Samsung/gts7xlwifiPkg/**'
+      - '.github/workflows/gts7xlwifi.yml'
+
+env:
+  CI_BUILD: true
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+
+      - name: Stage r8q binaries as gts7xlwifi (compile-only substitute)
+        run: |
+          set -eux
+          test -d Binaries/r8q
+          if [ ! -d Binaries/gts7xlwifi ]; then
+            cp -r Binaries/r8q Binaries/gts7xlwifi
+          fi
+          echo "SUBSTITUTED r8q binaries -> gts7xlwifi. Output is NOT flashable."
+
+      - name: Install dependencies
+        run: bash ./setup_env.sh -p apt
+
+      - name: Build gts7xlwifi (DEBUG)
+        run: ./build_uefi.py -d gts7xlwifi -r DEBUG -c
+
+      - name: Upload (NOT FLASHABLE)
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: DO-NOT-FLASH-gts7xlwifi-compile-check
+          path: ./Mu-*
+          compression-level: 9
+          if-no-files-found: warn
